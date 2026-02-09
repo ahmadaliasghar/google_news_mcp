@@ -1,0 +1,141 @@
+Metadata-Version: 2.4
+Name: google-news-trends-mcp
+Version: 0.2.6
+Summary: An MCP server to access RSS feeds of Google News and Google Trends
+Author-email: Jesse Manek <jesse.manek@gmail.com>
+License-Expression: MIT
+Project-URL: Homepage, https://github.com/jmanek/google-news-trends-mcp
+Project-URL: Repository, https://github.com/jmanek/google-news-trends-mcp
+Project-URL: Issues, https://github.com/jmanek/google-news-trends-mcp/issues
+Keywords: google,news,rss,trends,mcp,fastmcp,llm,nlp
+Requires-Python: >=3.10.18
+Description-Content-Type: text/markdown
+License-File: LICENSE
+Requires-Dist: asyncio>=3.4.3
+Requires-Dist: click>=8.2.1
+Requires-Dist: cloudscraper>=1.2.71
+Requires-Dist: cryptography>=42.0.0
+Requires-Dist: fastmcp>=2.9.2
+Requires-Dist: fastapi>=0.111.0
+Requires-Dist: gnews>=0.4.1
+Requires-Dist: googlenewsdecoder>=0.1.7
+Requires-Dist: lxml[html-clean]>=6.0.0
+Requires-Dist: newspaper4k>=0.9.3.1
+Requires-Dist: nltk>=3.9.1
+Requires-Dist: playwright>=1.53.0
+Requires-Dist: pydantic>=2.11.7
+Requires-Dist: python-dotenv>=1.0.0
+Requires-Dist: trendspy>=0.1.6
+Requires-Dist: uvicorn>=0.30.0
+Requires-Dist: PyJWT>=2.8.0
+Dynamic: license-file
+
+# Google News Trends MCP (HTTP)
+
+An MCP server that fetches Google News articles and Google Trends data, hosted over HTTP.
+
+## Local run
+
+```bash
+python -m venv .venv
+source .venv/bin/activate   # Windows: .venv\Scripts\Activate.ps1
+pip install -e .
+uvicorn main:app --host 0.0.0.0 --port 8000
+```
+
+### Local setup with test JWT (simple key for development)
+
+For local development without a real JWT issuer, use the included scripts to generate a test key pair and a valid token:
+
+1. **Generate test keys and `.env`** (once):
+   ```bash
+   python scripts/generate_test_keys.py
+   ```
+   This creates `dev-private.pem` and updates `.env` with `MCP_JWT_ISSUER`, `MCP_JWT_AUDIENCE`, and `MCP_JWT_PUBLIC_KEY`.
+
+2. **Get a test token** (whenever you need one):
+   ```bash
+   python scripts/generate_test_jwt.py
+   ```
+   Prints a JWT to stdout. Use it as `Authorization: Bearer <token>`.
+
+3. **Run the MCP example client** (with the server running on port 8000):
+   ```bash
+   python scripts/run_mcp_example.py           # list tools
+   python scripts/run_mcp_example.py --call-tool   # list tools and call get_top_news
+   ```
+
+## Health check
+
+```bash
+curl -i http://localhost:8000/healthz
+```
+
+## MCP usage example
+
+```python
+from mcp.client.multi import MultiServerMCPClient
+
+client = MultiServerMCPClient(
+    {
+        "google-trends": {
+            "url": "https://YOUR_HOST/mcp",
+            "transport": "http",
+            "headers": {
+                "Authorization": "Bearer any-value",
+            },
+        }
+    }
+)
+
+tools = await client.get_tools()
+```
+
+## Environment variables
+
+Create a `.env` file (or set env vars in your deployment). Example in `.env.example`.
+
+## Authorization
+
+Requests to `/mcp` must include an `Authorization: Bearer <jwt>` header. The JWT is verified for:
+
+- Signature: via `MCP_JWT_JWKS_URL` or `MCP_JWT_PUBLIC_KEY`
+- Issuer: `MCP_JWT_ISSUER`
+- Audience: `MCP_JWT_AUDIENCE` (defaults to `clickup-mcp` if not set)
+- Required claims: `exp`, `aud`, `iss`
+- Optional scope: `MCP_JWT_REQUIRED_SCOPE` must be present in `scope` or `scp`
+
+If JWT verification is not configured (`MCP_JWT_ISSUER` missing, or no signing key source), requests return `401`.
+
+## Tools
+
+The following MCP tools are available:
+
+| Tool Name                | Description                                                           |
+| ------------------------ | --------------------------------------------------------------------- |
+| **get_news_by_keyword**  | Search for news using specific keywords.                              |
+| **get_news_by_location** | Retrieve news relevant to a particular location.                      |
+| **get_news_by_topic**    | Get news based on a chosen topic.                                     |
+| **get_top_news**         | Fetch the top news stories from Google News.                          |
+| **get_trending_terms**   | Return trending keywords from Google Trends for a specified location. |
+
+All of the news related tools have an option to summarize the text of the article using LLM Sampling (if supported) or NLP.
+
+# For docker 
+docker build -t my-fastapi-app .
+docker run --rm -p 8080:8080 my-fastapi-app
+>> 
+
+## How the server works (high level)
+
+- `main.py` creates a FastAPI app and mounts the MCP server at `/mcp`.
+- `mcp_server.py` builds a `FastMCP` server and registers tools from `tools.py`.
+- `AuthorizationMiddleware` validates the JWT before any MCP request is processed.
+- `BrowserManager` is started in the MCP lifespan for any browser-based work in tools.
+
+## Auth flow (step by step)
+
+1. Client calls `POST /mcp` with JSON-RPC payload and `Authorization: Bearer <jwt>`.
+2. `AuthorizationMiddleware` calls `verify_mcp_jwt(...)`.
+3. `verify_mcp_jwt` extracts the bearer token, loads signing key, and validates claims.
+4. If valid, the request continues to the MCP tool handler; otherwise a `401` JSON error is returned.

@@ -1,0 +1,12 @@
+LICENSE
+README.md
+auth.py
+main.py
+mcp_server.py
+pyproject.toml
+tools.py
+google_news_trends_mcp.egg-info/PKG-INFO
+google_news_trends_mcp.egg-info/SOURCES.txt
+google_news_trends_mcp.egg-info/dependency_links.txt
+google_news_trends_mcp.egg-info/requires.txt
+google_news_trends_mcp.egg-info/top_level.txt

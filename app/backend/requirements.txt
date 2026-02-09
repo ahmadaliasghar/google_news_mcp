@@ -1,0 +1,18 @@
+fastapi>=0.109.0
+uvicorn[standard]>=0.27.0
+python-dotenv>=1.0.0
+pydantic-settings>=2.0.0
+# Pinned <2.26 to avoid storage3 2.26+ pulling in pyiceberg/pyroaring (no wheel on Windows/Python 3.14)
+supabase>=2.0.0,<2.26.0
+httpx>=0.26.0
+langchain>=0.1.0
+langchain-openai>=0.0.5
+langchain-anthropic>=0.0.5
+langchain-community>=0.0.20
+langchain-mcp-adapters>=0.1.0
+langchain-tavily>=0.2.0
+langgraph>=0.2.0
+tavily-python>=0.3.0
+python-multipart>=0.0.6
+structlog>=24.1.0
+sse-starlette>=1.8.0

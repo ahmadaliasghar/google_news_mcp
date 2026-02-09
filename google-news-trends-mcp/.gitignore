@@ -1,0 +1,5 @@
+# Test JWT private key (never commit)
+dev-private.pem
+
+# Local env overrides
+.env
